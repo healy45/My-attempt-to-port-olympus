@@ -9,6 +9,7 @@
 #include "input.h"
 #include "kb.h"
 #include "memory_manager.h"
+#include "scheduler.h"
 #include "mouse.h"
 #include "movie.h"
 #include "platform_compat.h"
@@ -897,6 +898,11 @@ int dialogGo(int a1)
 
         dialogRender(&ui, reply);
 
+        if (hasOptions && ui.buttonCount == 0) {
+            // Nothing could be clicked: leave instead of waiting forever.
+            break;
+        }
+
         if (!hasOptions && !hasText) {
             // Empty reply without options (for example a "exit" node).
             break;
@@ -908,9 +914,13 @@ int dialogGo(int a1)
             int input = inputGetInput();
             if (input >= DIALOG_OPTION_EVENT_BASE && input < DIALOG_OPTION_EVENT_BASE + DIALOG_MAX_OPTION_BUTTONS) {
                 selected = input - DIALOG_OPTION_EVENT_BASE;
-            } else if (!hasOptions && (input == DIALOG_CONTINUE_EVENT || input == KEY_RETURN || input == KEY_ESCAPE)) {
+            } else if (input == KEY_ESCAPE || (!hasOptions && (input == DIALOG_CONTINUE_EVENT || input == KEY_RETURN))) {
                 dismissed = true;
             }
+
+            // Present the frame. Without this the screen never changes and
+            // the game looks frozen while the dialog waits for input.
+            scheduler.finishUpdate();
         }
 
         if (selected == -1) {
