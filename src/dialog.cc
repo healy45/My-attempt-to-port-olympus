@@ -34,7 +34,7 @@ int _topDialogLine = 0;
 // 0x5184BC topDialogReply
 int _topDialogReply = 0;
 
-// 0x5184E4 replyWinDrawCallback
+// 0x5184E4 replyWinDrawCallback.
 DialogFunc1* _replyWinDrawCallback = nullptr;
 
 // 0x5184E8 optionsWinDrawCallback
