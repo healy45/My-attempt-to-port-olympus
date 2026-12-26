@@ -436,6 +436,12 @@ void _mouse_info()
         return;
     }
 
+    if (touch_buttons_take_right_click()) {
+        pointerUsesTouch = true;
+        _mouse_simulate_input(0, 0, MouseButtonEvent::RightButtonDown);
+        return;
+    }
+
     Gesture gesture;
     pointerUsesTouch = touch_get_gesture(&gesture);
     if (pointerUsesTouch) {

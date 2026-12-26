@@ -1,4 +1,5 @@
 #include "svga.h"
+#include "touch.h"
 
 #include <algorithm>
 #include <bitset>
@@ -703,6 +704,7 @@ void renderFrame(SDL_Point cursorPosition)
     SDL_RenderCopy(gSdlRenderer, gSdlTexture, nullptr, nullptr);
     // render movie SDL texture if present
     movieRenderDirectOverlay();
+    touch_buttons_render(gSdlRenderer);
     SDL_RenderPresent(gSdlRenderer);
     ++framesPresented;
 }

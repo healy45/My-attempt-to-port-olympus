@@ -5,6 +5,7 @@
 #include "game.h"
 #include "sfall_script_hooks.h"
 #include "svga.h"
+#include "touch.h"
 
 #include <deque>
 #include <unordered_map>
@@ -311,7 +312,7 @@ bool sfall_kb_is_key_pressed(int key)
     }
 
     const Uint8* state = SDL_GetKeyboardState(nullptr);
-    return state[scancode] != 0;
+    return state[scancode] != 0 || touch_buttons_key_held(scancode);
 }
 
 void sfall_kb_press_key(int key)
