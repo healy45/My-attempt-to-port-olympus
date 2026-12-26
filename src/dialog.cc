@@ -239,6 +239,11 @@ static void _replyAddNew(const char* name, const char* text)
 // draw the text and report which option was clicked.
 // ---------------------------------------------------------------------------
 
+// Text colour of each dialog level, taken from the script's setTextColor at
+// say_start. The global say_reply_color/say_option_color values are not used
+// because the game's own dialog screen leaves them set to gray.
+static Color gScriptDialogColors[4];
+
 #define DIALOG_OPTION_EVENT_BASE 2000
 #define DIALOG_CONTINUE_EVENT 3000
 #define DIALOG_MAX_OPTION_BUTTONS 64
@@ -261,22 +266,9 @@ typedef struct DialogUi {
     int continueButton;
 } DialogUi;
 
-static ColorWithFlags dialogGetReplyColor()
+static ColorWithFlags dialogGetTextColor()
 {
-    int index = 992;
-    if (_replyRGBset) {
-        index = (gDialogReplyColorR << 10) | (gDialogReplyColorG << 5) | gDialogReplyColorB;
-    }
-    return _colorTable[index & 0x7FFF] | DRAW_TEXT_FLAG_NO_BG;
-}
-
-static ColorWithFlags dialogGetOptionColor()
-{
-    int index = 992;
-    if (_optionRGBset) {
-        index = (gDialogOptionColorR << 10) | (gDialogOptionColorG << 5) | gDialogOptionColorB;
-    }
-    return _colorTable[index & 0x7FFF] | DRAW_TEXT_FLAG_NO_BG;
+    return gScriptDialogColors[_tods & 3] | DRAW_TEXT_FLAG_NO_BG;
 }
 
 // Word-wraps `text` into the given width and (optionally) prints it. Returns
@@ -429,14 +421,26 @@ static void dialogRender(DialogUi* ui, STRUCT_56DAE0_FIELD_4* reply)
     if (ui->replyWindow != -1) {
         dialogPaintBackground(ui->replyWindow, ui->replyWidth, ui->replyHeight, ui->replyBackground, ui->replyBackgroundWidth, ui->replyBackgroundHeight);
 
-        dialogPrintText(ui->replyWindow,
-            static_cast<char*>(reply->field_0),
+        // say_reply_title goes above the reply text.
+        int titleHeight = dialogPrintText(ui->replyWindow,
+            gDialogReplyTitle,
             reply->field_18,
             gDialogBorderX,
             gDialogBorderY,
             ui->replyWidth - gDialogBorderX * 2,
             ui->replyHeight,
-            dialogGetReplyColor(),
+            dialogGetTextColor(),
+            TEXT_ALIGNMENT_CENTER,
+            true);
+
+        dialogPrintText(ui->replyWindow,
+            static_cast<char*>(reply->field_0),
+            reply->field_18,
+            gDialogBorderX,
+            gDialogBorderY + titleHeight,
+            ui->replyWidth - gDialogBorderX * 2,
+            ui->replyHeight,
+            dialogGetTextColor(),
             reply->field_10,
             true);
     }
@@ -451,7 +455,7 @@ static void dialogRender(DialogUi* ui, STRUCT_56DAE0_FIELD_4* reply)
         for (int index = 0; index < reply->field_14 && index < DIALOG_MAX_OPTION_BUTTONS; index++) {
             STRUCT_56DAE0_FIELD_4_FIELD_C* option = &(reply->field_C[index]);
 
-            int height = dialogPrintText(ui->optionWindow, option->field_0, option->field_18, gDialogBorderX, y, textWidth, ui->optionHeight, dialogGetOptionColor(), option->field_1A, false);
+            int height = dialogPrintText(ui->optionWindow, option->field_0, option->field_18, gDialogBorderX, y, textWidth, ui->optionHeight, dialogGetTextColor(), option->field_1A, false);
             if (height == 0) {
                 continue;
             }
@@ -460,7 +464,7 @@ static void dialogRender(DialogUi* ui, STRUCT_56DAE0_FIELD_4* reply)
                 break;
             }
 
-            dialogPrintText(ui->optionWindow, option->field_0, option->field_18, gDialogBorderX, y, textWidth, ui->optionHeight, dialogGetOptionColor(), option->field_1A, true);
+            dialogPrintText(ui->optionWindow, option->field_0, option->field_18, gDialogBorderX, y, textWidth, ui->optionHeight, dialogGetTextColor(), option->field_1A, true);
 
             ui->buttons[ui->buttonCount] = buttonCreate(ui->optionWindow,
                 gDialogBorderX,
@@ -730,6 +734,8 @@ int _dialogStart(Program* a1)
     _tods++;
 
     ptr = &(_dialog[_tods]);
+    gScriptDialogColors[_tods & 3] = scriptWindowGetTextColor();
+
     ptr->field_0 = a1;
     ptr->field_4 = nullptr;
     ptr->field_8 = 0;
@@ -938,7 +944,19 @@ int dialogGo(int a1)
         }
 
         if (kind == 1) {
+            const int repliesBefore = _dialog[level].field_8;
+            const int currentBefore = _dialog[level].field_10;
+
             programExecuteProcedure(program, proc);
+
+            if (_dialog[level].field_8 > repliesBefore) {
+                // The procedure said a new reply: show it.
+                _dialog[level].field_10 = repliesBefore;
+            } else if (_dialog[level].field_10 == currentBefore) {
+                // No new reply and no jump (for example the Hand Made
+                // System's Node_Exit): the dialog is over.
+                break;
+            }
         } else {
             bool found = nodeName != nullptr && nodeName[0] != '\0' && _dialogGotoReply(nodeName) == 0;
             if (nodeName != nullptr) {
